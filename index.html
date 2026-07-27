@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TGIF Cartoon Crossword</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%; overflow: hidden;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #f4f2fb 0%, #eef1fb 100%);
+    color: #1c1c28;
+  }
+  .page {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 20px;
+    gap: 10px;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    display: flex; align-items: center;
+    justify-content: space-between; flex-shrink: 0;
+  }
+  .header { display: flex; align-items: baseline; gap: 12px; }
+  .header h1 {
+    font-size: 20px;
+    background: linear-gradient(90deg, #4a3fb5, #7b5fe0);
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent; font-weight: 800;
+  }
+  .badge {
+    font-size: 11px; background: #eae6fb; color: #4a3fb5;
+    padding: 3px 10px; border-radius: 20px; font-weight: 700;
+  }
+  .timer-bar {
+    display: flex; align-items: center; gap: 8px;
+    background: #fff; border: 1.5px solid #ece8fb;
+    border-radius: 10px; padding: 8px 16px;
+    box-shadow: 0 2px 8px rgba(74,63,181,0.08);
+  }
+  .timer-label { font-size: 12px; font-weight: 700; color: #6b6b7d; }
+  .timer-display {
+    font-size: 22px; font-weight: 900; color: #4a3fb5;
+    font-variant-numeric: tabular-nums; letter-spacing: 2px; min-width: 70px;
+  }
+  .timer-display.warning { color: #d97706; }
+  .timer-display.danger  { color: #e03131; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.4;} }
+
+  /* MAIN CONTENT */
+  .main {
+    display: flex; gap: 16px; flex: 1; min-height: 0;
+  }
+
+  /* LEFT — GRID */
+  .grid-card {
+    background: #fff; border-radius: 14px;
+    box-shadow: 0 6px 20px rgba(74,63,181,0.10);
+    padding: 18px; display: flex; flex-direction: column;
+    flex-shrink: 0;
+  }
+  .subtitle {
+    font-size: 11.5px; color: #8a8a9a; margin-bottom: 12px;
+  }
+  .grid-wrap {
+    position: relative;
+    width: 572px; height: 352px;
+    background-image:
+      linear-gradient(#e3e0f2 1px, transparent 1px),
+      linear-gradient(90deg, #e3e0f2 1px, transparent 1px);
+    background-size: 44px 44px; border-radius: 6px; flex-shrink: 0;
+  }
+  .cell {
+    position: absolute; width: 44px; height: 44px;
+    border: 2px solid #262336; background: #fff;
+    border-radius: 3px; transition: box-shadow 0.15s, background 0.2s;
+  }
+  .cell .num {
+    position: absolute; top: 2px; left: 4px;
+    font-size: 10px; font-weight: 700; color: #4a3fb5;
+    z-index: 2; pointer-events: none;
+  }
+  .cell input {
+    width: 100%; height: 100%; border: none; outline: none;
+    background: transparent; text-align: center; font-weight: 700;
+    font-size: 19px; text-transform: uppercase; font-family: inherit;
+    color: #1c1c28; caret-color: #4a3fb5;
+  }
+  .cell.active { box-shadow: 0 0 0 3px #c9c0f7 inset; background: #f5f3ff; }
+  .cell.word-highlight { background: #f9f8ff; }
+  .cell.correct { background: #dff7e2 !important; border-color: #2f9e44 !important; }
+  .cell.correct input { color: #1a7a1a; }
+  .cell.incorrect { background: #ffe3e3 !important; border-color: #e03131 !important; }
+  .cell.incorrect input { color: #c0392b; }
+
+  .hint {
+    margin-top: 10px; font-size: 11.5px; color: #9a9aaa;
+    display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+  }
+  kbd {
+    background: #f1f0f8; border: 1px solid #d8d5ec;
+    border-bottom-width: 2px; border-radius: 4px;
+    padding: 1px 5px; font-size: 10px; font-family: inherit; color: #4a3fb5;
+  }
+  .controls { margin-top: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  #submitBtn, #resetBtn {
+    border: none; padding: 9px 20px; font-size: 13.5px; font-weight: 700;
+    border-radius: 8px; cursor: pointer; transition: transform 0.08s, box-shadow 0.15s;
+    font-family: inherit;
+  }
+  #submitBtn {
+    background: linear-gradient(90deg, #4a3fb5, #6a53d8);
+    color: #fff; box-shadow: 0 4px 12px rgba(74,63,181,0.28);
+  }
+  #submitBtn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(74,63,181,0.38); }
+  #resetBtn { background: #f1f0f8; color: #4a3fb5; border: 1px solid #ddd8f5; }
+  #resetBtn:hover { background: #e6e2fa; }
+  #result { font-size: 13px; font-weight: 700; }
+
+  /* RIGHT — CLUES */
+  .clues-card {
+    background: #fff; border-radius: 14px;
+    box-shadow: 0 6px 20px rgba(74,63,181,0.10);
+    padding: 20px 22px; flex: 1; min-width: 0;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .clues-title { font-size: 17px; font-weight: 800; margin-bottom: 14px; color: #1c1c28; }
+  .clues-columns { display: flex; gap: 20px; flex: 1; min-height: 0; overflow: auto; }
+  .clue-col { flex: 1; }
+  .clue-col h3 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+    color: #4a3fb5; margin: 0 0 10px 0; padding-bottom: 7px;
+    border-bottom: 2px solid #ece8fb;
+  }
+  .clue {
+    display: flex; gap: 8px; align-items: flex-start;
+    background: #f9f8ff; border: 1px solid #ece8fb;
+    border-radius: 8px; padding: 8px 10px; margin-bottom: 8px;
+    font-size: 12.5px; line-height: 1.35; cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .clue:hover { background: #f0ecff; border-color: #c8bef5; }
+  .clue.active-clue { background: #ece6ff; border-color: #b8a9f2; }
+  .clue .n { font-weight: 800; color: #4a3fb5; min-width: 14px; flex-shrink: 0; }
+
+  /* SUCCESS POPUP */
+  #successOverlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(15,10,40,0.65); z-index: 999;
+    align-items: center; justify-content: center;
+    backdrop-filter: blur(5px);
+  }
+  #successOverlay.show { display: flex; }
+  .success-card {
+    background: #fff; border-radius: 20px; padding: 36px 32px;
+    max-width: 440px; width: 92%; text-align: center;
+    box-shadow: 0 24px 60px rgba(74,63,181,0.3);
+    animation: pop .4s cubic-bezier(.175,.885,.32,1.275);
+  }
+  @keyframes pop { from{transform:scale(.75);opacity:0;} to{transform:scale(1);opacity:1;} }
+  .success-emoji { font-size: 54px; display: block; margin-bottom: 12px; }
+  .success-title { font-size: 24px; font-weight: 900; color: #1c1c28; margin-bottom: 4px; }
+  .success-sub { font-size: 13px; color: #6b6b7d; margin-bottom: 10px; }
+  .time-highlight {
+    background: linear-gradient(90deg,#4a3fb5,#7b5fe0);
+    border-radius: 12px; padding: 12px; margin: 12px 0;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .time-highlight .tl { font-size: 12px; color: rgba(255,255,255,.75); font-weight: 600; }
+  .time-highlight .tv { font-size: 30px; font-weight: 900; color: #fff; letter-spacing: 2px; }
+  .instruction-box {
+    background: #f9f8ff; border: 1px solid #ece8fb; border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 16px; font-size: 12.5px;
+    color: #4a3fb5; line-height: 1.6; text-align: left;
+  }
+  .instruction-box strong { color: #1c1c28; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .detail-item { background: #f9f8ff; border-radius: 10px; padding: 11px 13px; text-align: left; }
+  .detail-label { font-size: 10px; color: #9ca3af; font-weight: 600; text-transform: uppercase; letter-spacing:.5px; margin-bottom: 3px; }
+  .detail-val { font-size: 14px; font-weight: 800; color: #1c1c28; }
+  .btn-msform {
+    display: block; width: 100%; padding: 13px;
+    background: linear-gradient(90deg,#4a3fb5,#6a53d8);
+    color: #fff; border: none; border-radius: 11px;
+    font-size: 14px; font-weight: 700; cursor: pointer;
+    text-decoration: none; font-family: inherit;
+    margin-bottom: 8px; transition: all .2s;
+  }
+  .btn-msform:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(74,63,181,0.4); }
+  .btn-close-popup {
+    width: 100%; padding: 10px; background: #f1f0f8;
+    color: #4a3fb5; border: 1px solid #ddd8f5; border-radius: 11px;
+    font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .btn-close-popup:hover { background: #e6e2fa; }
+
+  .cf { position:fixed; pointer-events:none; z-index:1000; animation:cfall linear forwards; }
+  @keyframes cfall { 0%{transform:translateY(-10px) rotate(0deg);opacity:1;} 100%{transform:translateY(105vh) rotate(720deg);opacity:0;} }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="header">
+      <h1>🧩 Cartoon Crossword Challenge</h1>
+      <span class="badge">📅 TGIF · Last Friday of the Month</span>
+    </div>
+    <div class="timer-bar">
+      <span style="font-size:16px;">⏱</span>
+      <span class="timer-label">Time</span>
+      <span class="timer-display" id="timerDisplay">00:00</span>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- LEFT: GRID -->
+    <div class="grid-card">
+      <div class="subtitle">Click a cell to type · Click again to switch Across ↔ Down</div>
+      <div class="grid-wrap" id="grid"></div>
+      <div class="hint">
+        <kbd>→</kbd><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd> move &nbsp;·&nbsp;
+        <kbd>Tab</kbd> next clue &nbsp;·&nbsp;
+        <kbd>⌫</kbd> delete &amp; back
+      </div>
+      <div class="controls">
+        <button id="submitBtn">🚀 Submit Answers</button>
+        <button id="resetBtn">↺ Reset</button>
+        <span id="result"></span>
+      </div>
+    </div>
+
+    <!-- RIGHT: CLUES -->
+    <div class="clues-card">
+      <div class="clues-title">CLUES</div>
+      <div class="clues-columns">
+        <div class="clue-col">
+          <h3>Across</h3>
+          <div class="clue" data-clue="A3"><span class="n">3</span><span>Sailor who becomes strong after eating spinach</span></div>
+          <div class="clue" data-clue="A4"><span class="n">4</span><span>Friendly robot cat from the future</span></div>
+          <div class="clue" data-clue="A5"><span class="n">5</span><span>Disney's most famous mouse, wears red shorts</span></div>
+        </div>
+        <div class="clue-col">
+          <h3>Down</h3>
+          <div class="clue" data-clue="D1"><span class="n">1</span><span>Small brown mouse, always outsmarting the cat</span></div>
+          <div class="clue" data-clue="D2"><span class="n">2</span><span>Mystery solving talking dog</span></div>
+          <div class="clue" data-clue="D3"><span class="n">3</span><span>Yellow electric Pokémon</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SUCCESS POPUP -->
+<div id="successOverlay">
+  <div class="success-card">
+    <span class="success-emoji" id="popupEmoji">🎉</span>
+    <div class="success-title" id="popupTitle">Answers Submitted!</div>
+    <div class="success-sub" id="popupSub">Your answers have been recorded.</div>
+    <div class="time-highlight">
+      <span class="tl">⏱ Your Time</span>
+      <span class="tv" id="finalTime">00:00</span>
+    </div>
+    <div class="instruction-box">
+      📋 <strong>Fill these fields in the MS Form:</strong><br><br>
+      1️⃣ <strong>Name</strong> — Your full name<br>
+      2️⃣ <strong>Employee ID</strong> — Your Cognizant EMP ID<br>
+      3️⃣ <strong>Location</strong> — Americas / UK MEA / India / APAC<br>
+      4️⃣ <strong>Time Taken</strong> — Enter <strong id="timeForForm">00:00</strong><br>
+      5️⃣ <strong>Correct out of 33</strong> — Enter <strong id="scoreForForm">0/33</strong><br><br>
+      Click the button below to open the form now! 👇
+    </div>
+    <div class="detail-grid">
+      <div class="detail-item">
+        <div class="detail-label">✅ Correct</div>
+        <div class="detail-val" id="ss1">33 / 33</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">🎯 Accuracy</div>
+        <div class="detail-val" id="popupAccuracy">0%</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">⏱ Time</div>
+        <div class="detail-val" id="ss2">00:00</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">📅 Completed</div>
+        <div class="detail-val" id="ss3">—</div>
+      </div>
+    </div>
+    <a id="msFormBtn" href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=B8QI3rkZfUKf6O3yVDAMpwszpSdBHIBErwoOUy-sLLFUOURMMTdWMlFKM0Y4MEM1UlJLTkVXTjdSTC4u" class="btn-msform" target="_blank">📋 Open MS Form to Submit →</a>
+    <button class="btn-close-popup" onclick="document.getElementById('successOverlay').classList.remove('show')">Close</button>
+  </div>
+</div>
+
+<script>
+  let timerSec=0, timerInt=null, timerStarted=false;
+
+  function startTimer(){
+    if(timerStarted) return; timerStarted=true;
+    timerInt=setInterval(()=>{
+      timerSec++;
+      const m=String(Math.floor(timerSec/60)).padStart(2,'0');
+      const s=String(timerSec%60).padStart(2,'0');
+      const d=document.getElementById('timerDisplay');
+      d.textContent=`${m}:${s}`;
+      d.className='timer-display'+(timerSec>=600?' danger':timerSec>=300?' warning':'');
+    },1000);
+  }
+
+  function fmtTime(sec){
+    return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+  }
+
+  const CELLS=[
+    {r:0,c:7,l:'J',num:1,down:'D1'},
+    {r:0,c:11,l:'S',num:2,down:'D2'},
+    {r:1,c:2,l:'P',num:3,across:'A3',down:'D3'},
+    {r:1,c:3,l:'O',across:'A3'},{r:1,c:4,l:'P',across:'A3'},
+    {r:1,c:5,l:'E',across:'A3'},{r:1,c:6,l:'Y',across:'A3'},
+    {r:1,c:7,l:'E',across:'A3',down:'D1'},
+    {r:1,c:11,l:'C',down:'D2'},
+    {r:2,c:2,l:'I',down:'D3'},{r:2,c:7,l:'R',down:'D1'},{r:2,c:11,l:'O',down:'D2'},
+    {r:3,c:2,l:'K',down:'D3'},
+    {r:3,c:5,l:'D',num:4,across:'A4'},
+    {r:3,c:6,l:'O',across:'A4'},{r:3,c:7,l:'R',across:'A4',down:'D1'},
+    {r:3,c:8,l:'A',across:'A4'},{r:3,c:9,l:'E',across:'A4'},
+    {r:3,c:10,l:'M',across:'A4'},{r:3,c:11,l:'O',across:'A4',down:'D2'},
+    {r:3,c:12,l:'N',across:'A4'},
+    {r:4,c:2,l:'A',down:'D3'},{r:4,c:7,l:'Y',down:'D1'},{r:4,c:11,l:'B',down:'D2'},
+    {r:5,c:0,l:'M',num:5,across:'A5'},{r:5,c:1,l:'I',across:'A5'},
+    {r:5,c:2,l:'C',across:'A5',down:'D3'},{r:5,c:3,l:'K',across:'A5'},
+    {r:5,c:4,l:'E',across:'A5'},{r:5,c:5,l:'Y',across:'A5'},
+    {r:5,c:11,l:'Y',down:'D2'},
+    {r:6,c:2,l:'H',down:'D3'},{r:7,c:2,l:'U',down:'D3'},
+  ];
+
+  const gridEl=document.getElementById('grid');
+  const cellMap={};
+  let currentDir='across';
+
+  CELLS.forEach(cell=>{
+    const div=document.createElement('div');
+    div.className='cell';
+    div.style.left=(cell.c*44)+'px';
+    div.style.top=(cell.r*44)+'px';
+    div.dataset.answer=cell.l;
+    if(cell.num){const n=document.createElement('span');n.className='num';n.textContent=cell.num;div.appendChild(n);}
+    const inp=document.createElement('input');inp.maxLength=1;
+    div.appendChild(inp);
+    gridEl.appendChild(div);
+    cellMap[`${cell.r},${cell.c}`]={data:cell,el:div,input:inp};
+  });
+
+  const getCell=(r,c)=>cellMap[`${r},${c}`];
+
+  function clearHL(){
+    Object.values(cellMap).forEach(({el})=>el.classList.remove('active','word-highlight'));
+    document.querySelectorAll('.clue').forEach(c=>c.classList.remove('active-clue'));
+  }
+
+  function hlWord(r,c,dir){
+    clearHL();
+    const e=getCell(r,c); if(!e) return;
+    const wid=dir==='across'?e.data.across:e.data.down;
+    if(wid){
+      Object.values(cellMap).forEach(({data,el})=>{if(data.across===wid||data.down===wid)el.classList.add('word-highlight');});
+      const cl=document.querySelector(`.clue[data-clue="${wid}"]`);
+      if(cl){cl.classList.add('active-clue');cl.scrollIntoView({block:'nearest'});}
+    }
+    e.el.classList.add('active');
+  }
+
+  function focusCell(r,c,dir){
+    const e=getCell(r,c); if(!e) return;
+    if(dir==='across'&&!e.data.across&&e.data.down) dir='down';
+    if(dir==='down'&&!e.data.down&&e.data.across) dir='across';
+    currentDir=dir; e.input.focus(); hlWord(r,c,dir);
+  }
+
+  function moveTo(r,c,dir){if(getCell(r,c))focusCell(r,c,dir);}
+
+  CELLS.forEach(cell=>{
+    const{input,el}=cellMap[`${cell.r},${cell.c}`];
+    input.addEventListener('focus',()=>{
+      startTimer();
+      let d=currentDir;
+      if(d==='across'&&!cell.across&&cell.down)d='down';
+      if(d==='down'&&!cell.down&&cell.across)d='across';
+      currentDir=d; hlWord(cell.r,cell.c,d);
+    });
+    input.addEventListener('click',()=>{
+      if(cell.across&&cell.down)currentDir=currentDir==='across'?'down':'across';
+      hlWord(cell.r,cell.c,currentDir);
+    });
+    input.addEventListener('input',e=>{
+      const v=e.target.value.toUpperCase().slice(-1).replace(/[^A-Z]/g,'');
+      e.target.value=v; el.classList.remove('correct','incorrect');
+      if(v){const dr=currentDir==='down'?1:0,dc=currentDir==='across'?1:0;moveTo(cell.r+dr,cell.c+dc,currentDir);}
+    });
+    input.addEventListener('keydown',e=>{
+      const r=cell.r,c=cell.c;
+      if(e.key==='ArrowRight'){e.preventDefault();moveTo(r,c+1,'across');}
+      else if(e.key==='ArrowLeft'){e.preventDefault();moveTo(r,c-1,'across');}
+      else if(e.key==='ArrowDown'){e.preventDefault();moveTo(r+1,c,'down');}
+      else if(e.key==='ArrowUp'){e.preventDefault();moveTo(r-1,c,'down');}
+      else if(e.key==='Backspace'&&!input.value){
+        e.preventDefault();
+        moveTo(r+(currentDir==='down'?-1:0),c+(currentDir==='across'?-1:0),currentDir);
+      } else if(e.key==='Tab'){
+        e.preventDefault();
+        const wids=['A3','D1','A4','D2','A5','D3'];
+        const cur=currentDir==='across'?cell.across:cell.down;
+        const nxt=wids[(wids.indexOf(cur)+1)%wids.length];
+        const fc=CELLS.find(x=>x.across===nxt||x.down===nxt);
+        if(fc)moveTo(fc.r,fc.c,nxt[0]==='A'?'across':'down');
+      }
+    });
+  });
+
+  document.querySelectorAll('.clue').forEach(cl=>{
+    cl.addEventListener('click',()=>{
+      const wid=cl.dataset.clue,dir=wid[0]==='A'?'across':'down';
+      const fc=CELLS.find(x=>x.across===wid||x.down===wid);
+      if(fc)moveTo(fc.r,fc.c,dir);
+    });
+  });
+
+  document.getElementById('submitBtn').addEventListener('click',()=>{
+    startTimer();
+    let ok=0; const total=CELLS.length;
+    Object.values(cellMap).forEach(({data,el,input})=>{
+      const v=input.value.trim().toUpperCase();
+      el.classList.remove('correct','incorrect');
+      if(v===data.l){el.classList.add('correct');ok++;}
+      else el.classList.add('incorrect');
+    });
+    // Always show success popup regardless of correct/incorrect
+    clearInterval(timerInt);
+    const t=fmtTime(timerSec);
+    const now=new Date().toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
+    const acc=Math.round(ok/total*100);
+    document.getElementById('finalTime').textContent=t;
+    document.getElementById('timeForForm').textContent=t;
+    document.getElementById('ss1').textContent=`${ok}/${total}`;
+    document.getElementById('ss2').textContent=t;
+    document.getElementById('ss3').textContent=now;
+    document.getElementById('popupTitle').textContent=ok===total?'Puzzle Solved! 🎉':'Answers Submitted!';
+    document.getElementById('popupSub').textContent=ok===total?'You completed the TGIF Crossword Challenge!':'Your answers have been recorded. Keep practising!';
+    document.getElementById('popupAccuracy').textContent=acc+'%';
+    document.getElementById('result').textContent='';
+    document.getElementById('successOverlay').classList.add('show');
+    if(ok===total) confetti();
+  });
+
+  document.getElementById('resetBtn').addEventListener('click',()=>{
+    Object.values(cellMap).forEach(({el,input})=>{input.value='';el.classList.remove('correct','incorrect');});
+    document.getElementById('result').textContent='';
+    clearInterval(timerInt); timerSec=0; timerStarted=false;
+    document.getElementById('timerDisplay').textContent='00:00';
+    document.getElementById('timerDisplay').className='timer-display';
+  });
+
+  function confetti(){
+    const cols=['#4a3fb5','#22C55E','#EF4444','#F59E0B','#8B5CF6','#EC4899','#06B6D4'];
+    for(let i=0;i<100;i++) setTimeout(()=>{
+      const e=document.createElement('div');e.className='cf';
+      const sz=5+Math.random()*9;
+      e.style.cssText=`left:${Math.random()*100}%;top:-10px;width:${sz}px;height:${sz}px;background:${cols[~~(Math.random()*cols.length)]};border-radius:${Math.random()>.5?'50%':'2px'};animation-duration:${2+Math.random()*2}s;animation-delay:${Math.random()*.4}s;`;
+      document.body.appendChild(e);setTimeout(()=>e.remove(),5000);
+    },i*20);
+  }
+</script>
+</body>
+</html>
